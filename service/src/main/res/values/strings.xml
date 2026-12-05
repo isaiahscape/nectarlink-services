@@ -13,6 +13,7 @@
     <string name="toggle_audio">Device &amp; call audio streaming</string>
     <string name="toggle_clipboard">Background clipboard sync</string>
     <string name="toggle_system">System toggles &amp; app uninstall</string>
+    <string name="toggle_wallpaper">Home-screen wallpaper for the PC\'s phone picture</string>
     <string name="section_permissions">Privileged Permissions</string>
     <string name="section_clients">Detected NectarLink Clients</string>
     <string name="no_clients_found">No NectarLink app installed yet.</string>

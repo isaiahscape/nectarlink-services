@@ -49,6 +49,56 @@ class NectarlinkServiceContractTest {
     }
 
     @Test
+    fun wallpaper_requests_and_pictures_stay_inside_limits() {
+        assertTrue(
+            NectarlinkServiceContract.isAllowedWallpaperRequest(
+                NectarlinkServiceContract.WALLPAPER_DEFAULT_WIDTH,
+                NectarlinkServiceContract.WALLPAPER_DEFAULT_HEIGHT,
+                NectarlinkServiceContract.WALLPAPER_DEFAULT_BYTES,
+            ),
+        )
+        assertFalse(NectarlinkServiceContract.isAllowedWallpaperRequest(0, 780, 80 * 1024))
+        assertFalse(NectarlinkServiceContract.isAllowedWallpaperRequest(360, -1, 80 * 1024))
+        assertFalse(NectarlinkServiceContract.isAllowedWallpaperRequest(360, 780, 0))
+        assertFalse(
+            NectarlinkServiceContract.isAllowedWallpaperRequest(
+                NectarlinkServiceContract.MAX_WALLPAPER_DIMENSION + 1,
+                780,
+                80 * 1024,
+            ),
+        )
+        assertFalse(
+            NectarlinkServiceContract.isAllowedWallpaperRequest(
+                360,
+                780,
+                NectarlinkServiceContract.MAX_WALLPAPER_BYTES + 1,
+            ),
+        )
+
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0)
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A)
+        assertTrue(NectarlinkServiceContract.isAcceptableWallpaperJpeg(jpeg, 80 * 1024))
+        assertFalse(NectarlinkServiceContract.isAcceptableWallpaperJpeg(jpeg, jpeg.size - 1))
+        assertFalse(NectarlinkServiceContract.isAcceptableWallpaperJpeg(png, 80 * 1024))
+        assertFalse(NectarlinkServiceContract.isAcceptableWallpaperJpeg(ByteArray(0), 80 * 1024))
+        assertFalse(NectarlinkServiceContract.isAcceptableWallpaperJpeg(null, 80 * 1024))
+    }
+
+    @Test
+    fun wallpaper_is_optional_and_keeps_api_version_1() {
+        assertTrue(NectarlinkServiceContract.API_VERSION == 1)
+        assertTrue(
+            (NectarlinkServiceContract.CORE_ELEVATED_CAPABILITIES and NectarlinkServiceContract.CAP_WALLPAPER) == 0L,
+        )
+        assertTrue(
+            NectarlinkServiceContract.hasAllRequiredCapabilities(
+                NectarlinkServiceContract.requiredElevatedCapabilities(35),
+                35,
+            ),
+        )
+    }
+
+    @Test
     fun supported_api_version_matches_known_range() {
         assertTrue(NectarlinkServiceContract.isSupportedApiVersion(NectarlinkServiceContract.API_VERSION))
         assertFalse(NectarlinkServiceContract.isSupportedApiVersion(0))

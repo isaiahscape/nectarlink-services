@@ -6,6 +6,7 @@ import app.nectarlink.services.IDisplaySession;
 import app.nectarlink.services.INectarlinkServiceCallback;
 import app.nectarlink.services.PointerScreenInfo;
 import app.nectarlink.services.ServiceStatus;
+import app.nectarlink.services.WallpaperImage;
 
 interface INectarlinkService {
     int getApiVersion();
@@ -48,4 +49,8 @@ interface INectarlinkService {
     boolean launchActivityFromBackground(String pkg, String activityClass);
 
     ParcelFileDescriptor openInputServerChannel();
+
+    // Appended after API 1 shipped: keep new calls at the end so transaction codes stay stable,
+    // and gate them on a capability bit (CAP_WALLPAPER) rather than a new API version.
+    WallpaperImage getWallpaper(int maxWidth, int maxHeight, int maxBytes);
 }

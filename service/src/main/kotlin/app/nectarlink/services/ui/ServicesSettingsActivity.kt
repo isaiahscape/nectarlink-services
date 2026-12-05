@@ -98,6 +98,12 @@ class ServicesSettingsActivity : Activity() {
             checked = ServicesPrefs.isSystemEnabled(this),
         ) { on -> ServicesPrefs.setSystemEnabled(this, on) }
 
+        addSwitchRow(
+            title = getString(R.string.toggle_wallpaper),
+            subtitle = null,
+            checked = ServicesPrefs.isWallpaperEnabled(this),
+        ) { on -> ServicesPrefs.setWallpaperEnabled(this, on) }
+
         addHeader(getString(R.string.section_clients))
         val clients = verifier.inspectInstalledClients()
         if (clients.isEmpty()) {
@@ -122,6 +128,7 @@ class ServicesSettingsActivity : Activity() {
             "android.permission.DELETE_PACKAGES",
             "android.permission.TETHER_PRIVILEGED",
             Manifest.permission.WRITE_SECURE_SETTINGS,
+            "android.permission.READ_WALLPAPER_INTERNAL",
         )
         val shellBridgedPerms = setOf(
             "android.permission.INJECT_EVENTS",

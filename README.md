@@ -14,8 +14,8 @@ On stock Android, NectarLink achieves Elevated features by spawning `app_process
 
 | Path | Description |
 |---|---|
-| `client/` | `app.nectarlink.services.client` Android library containing the AIDL contracts (`INectarlinkService`, `IDisplaySession`, `INectarlinkServiceCallback`, `ServiceStatus`, `PointerScreenInfo`) and `NectarlinkServiceClient`. |
-| `service/` | `sn.nectarlink.services` privileged APK implementing input injection, screen mirroring, per-app virtual displays, device/call audio streaming, background clipboard sync, physical display power control, and system toggles. |
+| `client/` | `app.nectarlink.services.client` Android library containing the AIDL contracts (`INectarlinkService`, `IDisplaySession`, `INectarlinkServiceCallback`, `ServiceStatus`, `PointerScreenInfo`, `WallpaperImage`) and `NectarlinkServiceClient`. |
+| `service/` | `sn.nectarlink.services` privileged APK implementing input injection, screen mirroring, per-app virtual displays, device/call audio streaming, background clipboard sync, physical display power control, system toggles, and the home-screen wallpaper. |
 | `Android.bp` | AOSP / LineageOS Soong build definition (`NectarlinkServices` + `nectarlink-services-client` + `system_ext` / `product` permissions & sysconfig). |
 | `aosp/privapp-permissions-sn.nectarlink.services.xml` | Privileged permission allowlist for `/system_ext/etc/permissions/`. |
 | `aosp/default-permissions-sn.nectarlink.services.xml` | Default permission grants for `sn.nectarlink.services`. |
@@ -41,6 +41,16 @@ On stock Android, NectarLink achieves Elevated features by spawning `app_process
 | Wi-Fi, Bluetooth, Hotspot, Brightness | `svc` / `cmd` / `settings` CLI | `SystemControlManager` (`NETWORK_SETTINGS`, `BLUETOOTH_PRIVILEGED`, `TETHER_PRIVILEGED`, `WRITE_SETTINGS`) |
 | Silent app uninstall | `pm uninstall` | `PackageInstaller.uninstall` (`DELETE_PACKAGES`, never NectarLink itself) |
 | Camera/mic auto-start (`PcStartActivity`) | `am start -n ...` | `Context.startActivity` (`START_ACTIVITIES_FROM_BACKGROUND`) |
+| Home-screen wallpaper for the PC's phone picture (`wallpaper.send`) | Not available: the app reads it itself, which needs All files access on Android 13+ (never on the Play build) | `WallpaperReader` (`READ_WALLPAPER_INTERNAL`) via `getWallpaper`, a JPEG of at most 360 × 780 and 80 KiB by default |
+
+### Wallpaper
+
+`INectarlinkService.getWallpaper(maxWidth, maxHeight, maxBytes)` returns a `WallpaperImage`: the home-screen wallpaper cut from its middle to the phone screen's shape and shrunk to a JPEG that fits the box and byte limit, or `why` there is none (`live`, `access`, `none`, the same words as NectarLink's `wallpaper.image`). The defaults in `NectarlinkServiceContract` (`WALLPAPER_DEFAULT_*`) are that message's limits, so the result can be sent as is.
+
+- It is an optional capability, `CAP_WALLPAPER`, outside `CORE_ELEVATED_CAPABILITIES`, and `API_VERSION` stays `1`: clients that pin API 1 keep working, and `NectarlinkServiceClient.getWallpaper()` returns `null` against a service that doesn't offer it.
+- The service only reads the picture when asked. Watching for a new wallpaper stays in the app (`ACTION_WALLPAPER_CHANGED` and `OnColorsChangedListener` need no permission).
+- Users can switch it off on its own in **Nectarlink Services** settings.
+- `READ_WALLPAPER_INTERNAL` is `signature|privileged`, so the `privapp-permissions` allowlist grants it and the `uid 2000` shell bridge isn't involved. **Ship the updated `privapp-permissions-sn.nectarlink.services.xml` together with the APK**: a ROM that enforces the allowlist (`ro.control_privapp_permissions=enforce`) won't boot with a priv-app that asks for a privileged permission missing from it.
 
 ## Caller Authentication & Security
 
@@ -53,7 +63,7 @@ Because `app.nectarlink` is distributed and updated independently (e.g., via Git
      - `trusted_client_cert_sha256` in `config.xml` (recommended for ROM maintainers shipping with official NectarLink release signing cert), **or**
      - `sn.nectarlink.services`'s own signing certificate, **or**
      - An explicit user-approved `(packageName, sha256)` entry toggled in **Nectarlink Services** settings (for local debug/custom builds).
-3. Users can disable the service globally or toggle individual capabilities (input, display, audio, clipboard, system controls) in **Settings › Connected devices › Nectarlink Services**.
+3. Users can disable the service globally or toggle individual capabilities (input, display, audio, clipboard, system controls, wallpaper) in **Settings › Connected devices › Nectarlink Services**.
 
 ## Custom ROM Integration (AOSP / LineageOS)
 
@@ -88,4 +98,5 @@ Because `app.nectarlink` is distributed and updated independently (e.g., via Git
 Add `:client` as a dependency in `nectarlink/android` and check `NectarlinkServiceClient.isAvailable(context)` at startup:
 
 - When `isAvailable(context)` is `true`, connect via `NectarlinkServiceClient.connect()` and route `Elevated` operations (`handle`, `openScreen`, `openApp`, `openAudioStream`, `openCallAudio`, `setClipboard`, `setScreenOff`, `pointerStart`, `runCommand`, `PcAutoStart`) through `NectarlinkServiceClient` (or `openInputServerChannel()`).
+- For the phone picture, have `PhoneWallpaper.read` ask `NectarlinkServiceClient.getWallpaper()` first when `canReadWallpaper` is `true`, and fall back to reading it in the app (All files access) when that returns `null`.
 - When `isAvailable(context)` is `false` (stock ROMs), keep using the existing `Elevated` (Wireless Debugging / USB ADB / Shizuku / Root) flow.

@@ -20,6 +20,7 @@ import app.nectarlink.services.INectarlinkService
 import app.nectarlink.services.INectarlinkServiceCallback
 import app.nectarlink.services.PointerScreenInfo
 import app.nectarlink.services.ServiceStatus
+import app.nectarlink.services.WallpaperImage
 import app.nectarlink.services.audio.CallAudioStreamer
 import app.nectarlink.services.audio.DeviceAudioStreamer
 import app.nectarlink.services.client.NectarlinkServiceContract
@@ -34,6 +35,7 @@ import app.nectarlink.services.security.CallerVerifier
 import app.nectarlink.services.shell.ShellBridgeClient
 import app.nectarlink.services.storage.ServicesPrefs
 import app.nectarlink.services.system.SystemControlManager
+import app.nectarlink.services.wallpaper.WallpaperReader
 import java.util.Collections
 
 class NectarlinkPrivilegedService : Service() {
@@ -239,6 +241,9 @@ class NectarlinkPrivilegedService : Service() {
                 if (hasPerm("android.permission.START_ACTIVITIES_FROM_BACKGROUND")) {
                     caps = caps or NectarlinkServiceContract.CAP_BACKGROUND_LAUNCH
                 }
+            }
+            if (ServicesPrefs.isWallpaperEnabled(this) && WallpaperReader.canRead(this)) {
+                caps = caps or NectarlinkServiceContract.CAP_WALLPAPER
             }
         }
         return ServiceStatus(
@@ -517,6 +522,12 @@ class NectarlinkPrivilegedService : Service() {
         override fun openInputServerChannel(): ParcelFileDescriptor {
             verifier.requireAuthorized()
             return protocolAdapter.openChannel(verifier.packagesForCallingUid())
+        }
+
+        override fun getWallpaper(maxWidth: Int, maxHeight: Int, maxBytes: Int): WallpaperImage? {
+            verifier.requireAuthorized(ServicesPrefs.isWallpaperEnabled(this@NectarlinkPrivilegedService))
+            if (!NectarlinkServiceContract.isAllowedWallpaperRequest(maxWidth, maxHeight, maxBytes)) return null
+            return WallpaperReader.read(this@NectarlinkPrivilegedService, maxWidth, maxHeight, maxBytes)
         }
     }
 }

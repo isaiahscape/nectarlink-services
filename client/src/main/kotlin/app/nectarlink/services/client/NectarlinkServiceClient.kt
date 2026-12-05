@@ -17,6 +17,7 @@ import app.nectarlink.services.INectarlinkService
 import app.nectarlink.services.INectarlinkServiceCallback
 import app.nectarlink.services.PointerScreenInfo
 import app.nectarlink.services.ServiceStatus
+import app.nectarlink.services.WallpaperImage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -375,6 +376,32 @@ class NectarlinkServiceClient(
     }
 
     fun openInputServerChannel(): ParcelFileDescriptor? = call { it.openInputServerChannel() }
+
+    /** Whether the connected service can read the wallpaper ([NectarlinkServiceContract.CAP_WALLPAPER]). */
+    val canReadWallpaper: Boolean
+        get() = (_state.value as? ConnectionState.Connected)?.status
+            ?.hasCapability(NectarlinkServiceContract.CAP_WALLPAPER) == true
+
+    /**
+     * The home-screen wallpaper as a JPEG cut to the phone screen's shape, fitting [maxWidth] by
+     * [maxHeight] and [maxBytes], or why there is none. Null when the service can't be asked
+     * (not connected, no [NectarlinkServiceContract.CAP_WALLPAPER], switched off in its
+     * settings) or answered with something that isn't such a JPEG. Slow: call off the main thread.
+     */
+    fun getWallpaper(
+        maxWidth: Int = NectarlinkServiceContract.WALLPAPER_DEFAULT_WIDTH,
+        maxHeight: Int = NectarlinkServiceContract.WALLPAPER_DEFAULT_HEIGHT,
+        maxBytes: Int = NectarlinkServiceContract.WALLPAPER_DEFAULT_BYTES,
+    ): WallpaperImage? {
+        if (!NectarlinkServiceContract.isAllowedWallpaperRequest(maxWidth, maxHeight, maxBytes)) return null
+        if (!canReadWallpaper) return null
+        val image = call { it.getWallpaper(maxWidth, maxHeight, maxBytes) } ?: return null
+        if (image.jpeg != null && !NectarlinkServiceContract.isAcceptableWallpaperJpeg(image.jpeg, maxBytes)) {
+            Log.w(TAG, "Dropping a wallpaper that isn't a JPEG of at most $maxBytes bytes")
+            return null
+        }
+        return image
+    }
 
     private inline fun <T> call(block: (INectarlinkService) -> T): T? {
         if (!isConnected) return null

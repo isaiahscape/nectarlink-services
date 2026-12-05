@@ -27,6 +27,7 @@
 
         <permission name="android.permission.READ_CLIPBOARD_IN_BACKGROUND" />
         <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.READ_WALLPAPER_INTERNAL" />
 
         <permission name="android.permission.NETWORK_SETTINGS" />
         <permission name="android.permission.TETHER_PRIVILEGED" />

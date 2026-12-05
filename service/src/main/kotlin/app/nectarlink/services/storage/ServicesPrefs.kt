@@ -12,6 +12,7 @@ object ServicesPrefs {
     private const val KEY_AUDIO_ENABLED = "audio_enabled"
     private const val KEY_CLIPBOARD_ENABLED = "clipboard_enabled"
     private const val KEY_SYSTEM_ENABLED = "system_enabled"
+    private const val KEY_WALLPAPER_ENABLED = "wallpaper_enabled"
     private const val KEY_APPROVED_CLIENTS = "approved_clients"
     private const val KEY_SHELL_PORT = "shell_bridge_port"
     private const val KEY_SHELL_TOKEN = "shell_bridge_token"
@@ -40,6 +41,9 @@ object ServicesPrefs {
 
     fun isSystemEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_SYSTEM_ENABLED, true)
     fun setSystemEnabled(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_SYSTEM_ENABLED, on).apply()
+
+    fun isWallpaperEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_WALLPAPER_ENABLED, true)
+    fun setWallpaperEnabled(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_WALLPAPER_ENABLED, on).apply()
 
     fun approvedClients(context: Context): Set<String> =
         prefs(context).getStringSet(KEY_APPROVED_CLIENTS, emptySet()).orEmpty().toSet()

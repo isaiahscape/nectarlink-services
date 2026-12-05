@@ -24,6 +24,23 @@ object NectarlinkServiceContract {
     const val MAX_BRIGHTNESS = 255
     const val MAX_PROTOCOL_LINE_CHARS = 256 * 1024
 
+    /** NectarLink's `wallpaper.image` limits (`docs/protocol/wallpaper.md`): the defaults to ask for. */
+    const val WALLPAPER_DEFAULT_WIDTH = 360
+    const val WALLPAPER_DEFAULT_HEIGHT = 780
+    const val WALLPAPER_DEFAULT_BYTES = 80 * 1024
+
+    const val MIN_WALLPAPER_DIMENSION = 16
+    const val MAX_WALLPAPER_DIMENSION = 2048
+    const val MIN_WALLPAPER_BYTES = 4 * 1024
+
+    /** Stays well inside one Binder transaction. */
+    const val MAX_WALLPAPER_BYTES = 512 * 1024
+
+    /** Why there is no picture, in the words NectarLink's `wallpaper.image` uses. */
+    const val WALLPAPER_WHY_LIVE = "live"
+    const val WALLPAPER_WHY_ACCESS = "access"
+    const val WALLPAPER_WHY_NONE = "none"
+
     val ALLOWED_DISPLAY_CODECS: Set<String> = setOf("h264", "h265", "av1")
     val ALLOWED_POINTER_EDGES: Set<String> = setOf("left", "right")
 
@@ -92,6 +109,19 @@ object NectarlinkServiceContract {
         bitrate > 0 &&
         fps > 0 &&
         codec in ALLOWED_DISPLAY_CODECS
+
+    fun isAllowedWallpaperRequest(maxWidth: Int, maxHeight: Int, maxBytes: Int): Boolean =
+        maxWidth in MIN_WALLPAPER_DIMENSION..MAX_WALLPAPER_DIMENSION &&
+            maxHeight in MIN_WALLPAPER_DIMENSION..MAX_WALLPAPER_DIMENSION &&
+            maxBytes in MIN_WALLPAPER_BYTES..MAX_WALLPAPER_BYTES
+
+    /** Whether [bytes] is a JPEG of at most [maxBytes], as a PC accepts it (it must start `FF D8 FF`). */
+    fun isAcceptableWallpaperJpeg(bytes: ByteArray?, maxBytes: Int): Boolean =
+        bytes != null &&
+            bytes.size in 4..maxBytes &&
+            bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() &&
+            bytes[2] == 0xFF.toByte()
 
     fun isAllowedPointerStart(edge: String, y: Float): Boolean =
         edge in ALLOWED_POINTER_EDGES && y.isFinite()
@@ -184,9 +214,16 @@ object NectarlinkServiceContract {
     const val CAP_BACKGROUND_LAUNCH = 1L shl 10
 
     /**
+     * The service can read the home-screen wallpaper (`READ_WALLPAPER_INTERNAL`) for
+     * `INectarlinkService.getWallpaper`. Optional: services built before it never set it.
+     */
+    const val CAP_WALLPAPER = 1L shl 11
+
+    /**
      * Core Elevated capabilities expected from a fully functional system service.
      * Note [CAP_APP_VIRTUAL_DISPLAY] requires Android 11+ (API 30) and [CAP_CALL_AUDIO] depends
-     * on telephony audio HAL support on the device.
+     * on telephony audio HAL support on the device. [CAP_WALLPAPER] is not part of it, so a
+     * service without it still counts as fully functional.
      */
     const val CORE_ELEVATED_CAPABILITIES =
         CAP_INPUT_INJECTION or
