@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.nectarlink.services.client
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,6 +21,42 @@ class NectarlinkServiceContractTest {
         assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("sn.nectarlink.services.dev", "app.nectarlink"))
         assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.example.app; rm -rf /"))
         assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("invalid"))
+    }
+
+    @Test
+    fun uninstall_never_targets_android_core_or_authenticators() {
+        assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.android.systemui"))
+        assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.android.shell"))
+        assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.google.android.packageinstaller"))
+        assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.beemdevelopment.aegis"))
+        assertFalse(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall com.android.settings", allowed))
+        assertTrue(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall com.example.app", allowed))
+    }
+
+    @Test
+    fun app_management_refuses_protected_apps_except_info_and_restore() {
+        val c = NectarlinkServiceContract
+        assertEquals(listOf("am", "force-stop", "--user", "0", "com.example.app"), c.appManageCommand(c.APP_FORCE_STOP, "com.example.app"))
+        assertNull(c.appManageCommand(c.APP_REMOVE, "com.android.systemui"))
+        assertNull(c.appManageCommand(c.APP_OFF, "sn.nectarlink.services"))
+        assertNull(c.appManageCommand(c.APP_CLEAR_DATA, "com.example.launcher", setOf("com.example.launcher")))
+        assertNotNull(c.appManageCommand(c.APP_INFO, "com.android.systemui"))
+        assertNotNull(c.appManageCommand(c.APP_RESTORE, "com.android.systemui"))
+        assertNull(c.appManageCommand("format", "com.example.app"))
+        assertNull(c.appManageCommand(c.APP_REMOVE, "com.example.app; reboot"))
+        assertFalse(c.appActionNeedsSwitch(c.APP_FORCE_STOP))
+        assertTrue(c.appActionNeedsSwitch(c.APP_REMOVE_KEEP_DATA))
+    }
+
+    @Test
+    fun app_management_reads_pm_output_not_just_exit_code() {
+        val c = NectarlinkServiceContract
+        assertTrue(c.appManageSucceeded(c.APP_REMOVE, 0, "Success\n"))
+        assertFalse(c.appManageSucceeded(c.APP_REMOVE, 0, "Failure [DELETE_FAILED_INTERNAL_ERROR]\n"))
+        assertTrue(c.appManageSucceeded(c.APP_OFF, 0, "Package com.example.app new state: disabled-user\n"))
+        assertFalse(c.appManageSucceeded(c.APP_ON, 0, "Exception occurred while executing 'enable'"))
+        assertTrue(c.appManageSucceeded(c.APP_RESTORE, 0, "Package com.example.app installed for user: 0\n"))
+        assertFalse(c.appManageSucceeded(c.APP_CLEAR_DATA, 1, "Success\n"))
     }
 
     @Test
