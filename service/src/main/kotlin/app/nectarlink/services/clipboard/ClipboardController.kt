@@ -8,9 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
-import android.text.Html
-import android.text.Spanned
-import android.text.style.CharacterStyle
 import android.util.Log
 import java.util.concurrent.Executors
 
@@ -110,13 +107,7 @@ class ClipboardController(
                 val cs = item.text ?: continue
                 val text = cs.toString().takeIf { it.isNotBlank() } ?: continue
                 val normalized = text.replace("\r\n", "\n").replace('\r', '\n')
-                val html = item.htmlText?.takeIf { it.isNotBlank() } ?: run {
-                    if (cs is Spanned && cs.getSpans(0, cs.length, CharacterStyle::class.java).isNotEmpty()) {
-                        Html.toHtml(cs, Html.TO_HTML_PARAGRAPH_LINES_CONSECUTIVE).takeIf { it.isNotBlank() }
-                    } else {
-                        null
-                    }
-                }
+                val html = item.htmlText?.takeIf { it.isNotBlank() } ?: styledHtml(cs)
                 val dedupKey = "$normalized\u0000${html.orEmpty()}"
                 if (dedupKey == lastSentClipKey) return
                 lastSentClipKey = dedupKey

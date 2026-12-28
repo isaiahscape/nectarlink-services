@@ -39,7 +39,7 @@ On stock Android, NectarLink achieves Elevated features by spawning `app_process
 | PSTN call audio (Android 13+) | `CallAudio` (`CALL_AUDIO_INTERCEPTION`) | `CallAudioStreamer` (`CALL_AUDIO_INTERCEPTION`) over socket pair |
 | Background clipboard sync & quiet copy | `IClipboard` as `com.android.shell` | `ClipboardController` (`READ_CLIPBOARD_IN_BACKGROUND`) |
 | Wi-Fi, Bluetooth, Hotspot, Brightness | `svc` / `cmd` / `settings` CLI | `SystemControlManager` (`NETWORK_SETTINGS`, `BLUETOOTH_PRIVILEGED`, `TETHER_PRIVILEGED`, `WRITE_SETTINGS`) |
-| Silent app uninstall | `pm uninstall` | `PackageInstaller.uninstall` (`DELETE_PACKAGES`, never NectarLink itself) |
+| Silent app uninstall | `pm uninstall --user 0` | `PackageInstaller.uninstall` (`DELETE_PACKAGES`, never NectarLink itself). Only for clients from before v0.1.8-nightly.9; newer ones uninstall through the shell helper alone |
 | Camera/mic auto-start (`PcStartActivity`) | `am start -n ...` | `Context.startActivity` (`START_ACTIVITIES_FROM_BACKGROUND`) |
 | Home-screen wallpaper for the PC's phone picture (`wallpaper.send`) | Not available: the app reads it itself, which needs All files access on Android 13+ (never on the Play build) | `WallpaperReader` (`READ_WALLPAPER_INTERNAL`) via `getWallpaper`, a JPEG of at most 360 × 780 and 80 KiB by default |
 

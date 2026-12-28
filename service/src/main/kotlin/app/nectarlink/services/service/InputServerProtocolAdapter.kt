@@ -231,14 +231,7 @@ class InputServerProtocolAdapter(
     }
 
     private fun handleAllowedCommand(cmd: String, callerPackages: Set<String>) {
-        if (!NectarlinkServiceContract.isAllowedShellCommand(
-                cmd,
-                callerPackages,
-                appContext.packageName,
-            )
-        ) {
-            return
-        }
+        if (!NectarlinkServiceContract.isAllowedShellCommand(cmd, callerPackages)) return
         when (cmd) {
             "cmd statusbar expand-notifications" -> systemControl.expandNotifications()
             "svc wifi enable" -> systemControl.setWifiEnabled(true)
@@ -250,12 +243,6 @@ class InputServerProtocolAdapter(
             else -> when {
                 cmd.startsWith(BRIGHTNESS_PREFIX) ->
                     cmd.removePrefix(BRIGHTNESS_PREFIX).toIntOrNull()?.let { systemControl.setScreenBrightness(it) }
-                cmd.startsWith(UNINSTALL_PREFIX) -> {
-                    val pkg = cmd.removePrefix(UNINSTALL_PREFIX)
-                    if (pkg !in verifier.allowedPackages) {
-                        systemControl.uninstallPackage(pkg)
-                    }
-                }
                 cmd.startsWith("appops set ") -> {
                     val pkg = cmd.removePrefix("appops set ").substringBefore(' ')
                     if (pkg in callerPackages) {
@@ -291,6 +278,5 @@ class InputServerProtocolAdapter(
         private const val TAG = "InputServerAdapter"
         private const val MAX_LINE_CHARS = 256 * 1024
         private const val BRIGHTNESS_PREFIX = "settings put system screen_brightness "
-        private const val UNINSTALL_PREFIX = "pm uninstall "
     }
 }
