@@ -47,7 +47,6 @@ object NectarlinkServiceContract {
     private val PACKAGE_NAME_REGEX = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
     private const val BRIGHTNESS_PREFIX = "settings put system screen_brightness "
-    private const val UNINSTALL_PREFIX = "pm uninstall "
     private const val AM_START_PREFIX = "am start -n "
     private val FIXED_SHELL_COMMANDS: Set<String> = setOf(
         "cmd statusbar expand-notifications",
@@ -71,13 +70,13 @@ object NectarlinkServiceContract {
 
     fun isAllowedUninstallPackage(pkg: String, extraForbiddenPackage: String? = null): Boolean {
         if (!isValidPackageName(pkg)) return false
-        if (isProtectedApp(pkg) || pkg in AUTHENTICATOR_PACKAGES) return false
+        if (isProtectedApp(pkg)) return false
         if (extraForbiddenPackage != null && pkg == extraForbiddenPackage) return false
         return true
     }
 
     // Standalone code generators need not register an Android account.
-    private val AUTHENTICATOR_PACKAGES = setOf(
+    internal val AUTHENTICATOR_PACKAGES = setOf(
         "com.google.android.apps.authenticator2",
         "com.azure.authenticator",
         "com.beemdevelopment.aegis",
@@ -107,7 +106,8 @@ object NectarlinkServiceContract {
      * App info changes nothing, and restoring only puts back what Android
      * shipped.
      */
-    fun appActionAllowsProtected(action: String): Boolean = action == APP_INFO || action == APP_RESTORE
+    fun appActionAllowsProtected(action: String, pkg: String): Boolean =
+        (action == APP_INFO || action == APP_RESTORE) && pkg !in AUTHENTICATOR_PACKAGES
 
     /**
      * Apps a PC may never stop, clear or turn off (#762): Android's own core,
@@ -134,7 +134,7 @@ object NectarlinkServiceContract {
     fun appActionNeedsSwitch(action: String): Boolean = action != APP_INFO && action != APP_FORCE_STOP
 
     /**
-     * Whether the phone refuses to stop, clear, turn off or remove [pkg] (App info and Restore work for any app).
+     * Whether the phone refuses to stop, clear, turn off or remove [pkg].
      * Upstream also checks `BuildConfig.PLAY` here; this library is never in a Play build, so it
      * always protects this service's own namespace.
      */
@@ -142,17 +142,18 @@ object NectarlinkServiceContract {
         isNectarlinkPackage(pkg) ||
             pkg == SERVICE_PACKAGE || pkg.startsWith("$SERVICE_PACKAGE.") ||
             pkg in PROTECTED_APP_PACKAGES ||
+            pkg in AUTHENTICATOR_PACKAGES ||
             pkg in extraProtected
 
     /**
      * The command for [action] on [pkg], the main user's app, as arguments
      * (never one shell line), or null when it may not run: not a package, an
      * action this version doesn't know, or a protected app ([isProtectedApp];
-     * App info and Restore work for any app).
+     * only [appActionAllowsProtected] makes exceptions).
      */
     fun appManageCommand(action: String, pkg: String, extraProtected: Set<String> = emptySet()): List<String>? {
         if (!isValidPackageName(pkg)) return null
-        if (!appActionAllowsProtected(action) && isProtectedApp(pkg, extraProtected)) return null
+        if (!appActionAllowsProtected(action, pkg) && isProtectedApp(pkg, extraProtected)) return null
         return when (action) {
             APP_INFO -> listOf(
                 "am", "start", "--user", "0",
@@ -280,7 +281,6 @@ object NectarlinkServiceContract {
     fun isAllowedShellCommand(
         cmd: String,
         allowedClientPackages: Set<String>,
-        extraForbiddenUninstallPackage: String? = null,
     ): Boolean {
         if (cmd in FIXED_SHELL_COMMANDS) return true
         for (pkg in allowedClientPackages) {
@@ -292,10 +292,6 @@ object NectarlinkServiceContract {
         if (cmd.startsWith(BRIGHTNESS_PREFIX)) {
             val v = cmd.removePrefix(BRIGHTNESS_PREFIX).toIntOrNull()
             return v != null && isAllowedBrightness(v)
-        }
-        if (cmd.startsWith(UNINSTALL_PREFIX)) {
-            val pkg = cmd.removePrefix(UNINSTALL_PREFIX)
-            return isAllowedUninstallPackage(pkg, extraForbiddenUninstallPackage)
         }
         return false
     }

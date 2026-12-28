@@ -63,7 +63,7 @@ class NectarlinkPrivilegedService : Service() {
         inputController = InputController(onInputBlocked = { notifyInputBlocked() })
         pointerFlow = PointerFlowController(this, inputController)
         displayPower = DisplayPowerController(this, inputController)
-        deviceAudio = DeviceAudioStreamer(inputController)
+        deviceAudio = DeviceAudioStreamer()
         systemControl = SystemControlManager(this, inputController)
         clipboardController = ClipboardController(this) { text, html, isSensitive ->
             if (ServicesPrefs.isServiceEnabled(this) && ServicesPrefs.isClipboardEnabled(this)) {

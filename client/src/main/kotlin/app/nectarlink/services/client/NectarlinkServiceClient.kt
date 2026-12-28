@@ -210,6 +210,8 @@ class NectarlinkServiceClient(
         }
         bound = initiated
         if (!initiated) {
+            // Android keeps the connection either way.
+            runCatching { appContext.unbindService(connection) }
             _state.value = ConnectionState.Disconnected
             connectWaiter = null
             return false
@@ -356,11 +358,6 @@ class NectarlinkServiceClient(
     fun setMusicVolume(index: Int): Boolean {
         if (index < 0) return false
         return call { it.setMusicVolume(index) } ?: false
-    }
-
-    fun uninstallPackage(pkg: String): Boolean {
-        if (!NectarlinkServiceContract.isAllowedUninstallPackage(pkg, appContext.packageName)) return false
-        return call { it.uninstallPackage(pkg) } ?: false
     }
 
     fun launchActivityFromBackground(pkg: String, activityClass: String): Boolean {

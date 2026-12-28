@@ -52,6 +52,7 @@ class AppDisplaySession(
     @Volatile private var nextSize: Triple<Int, Int, Int>? = null
     @Volatile private var size = Triple(initialWidth, initialHeight, initialDpi)
     @Volatile private var codecForKeyframes: MediaCodec? = null
+    private val keyframeAsks = KeyframeAsks()
     @Volatile private var currentDisplayId: Int = -1
 
     private var lastRotationCheck = 0L
@@ -82,6 +83,8 @@ class AppDisplaySession(
 
     override fun requestKeyframe() {
         val codec = codecForKeyframes ?: return
+        // Every frame dropped on a slow link asks again; the next one asked after the interval goes through.
+        if (!keyframeAsks.take(SystemClock.elapsedRealtime())) return
         runCatching {
             codec.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
         }
@@ -104,6 +107,8 @@ class AppDisplaySession(
         var curW = initialWidth
         var curH = initialHeight
         var curDpi = initialDpi
+        // Whether this window forced its display's density, to take it off at the end.
+        var densityForced = false
         var codec: MediaCodec? = null
         var surface: Surface? = null
         val data = DataOutputStream(out.buffered(1 shl 16))
@@ -137,7 +142,7 @@ class AppDisplaySession(
                 if (newW == curW && newH == curH && newDpi == curDpi) continue
                 if (newW == curW && newH == curH) {
                     made.resize(curW, curH, newDpi)
-                    forceDensity(currentDisplayId, newDpi)
+                    if (!fullScreen && WindowDensity.shared.force(currentDisplayId, newDpi)) densityForced = true
                     curDpi = newDpi
                     size = Triple(curW, curH, curDpi)
                     continue
@@ -161,7 +166,11 @@ class AppDisplaySession(
                 writeConfig(data, curW, curH, currentDisplayId, next.codecName)
             }
         } finally {
-            if (!fullScreen && currentDisplayId > 0) forceDensity(currentDisplayId, null)
+            if (!fullScreen && currentDisplayId > 0 &&
+                WindowDensity.resetAtEnd(densityForced, WindowDensity.shared.densityOf(currentDisplayId), curDpi)
+            ) {
+                WindowDensity.shared.force(currentDisplayId, null)
+            }
             running = false
             codecForKeyframes = null
             runCatching { codec?.stop() }
@@ -381,36 +390,6 @@ class AppDisplaySession(
             Log.i(TAG, "no display on virtual device: $it")
             owner.close()
         }.getOrNull()
-    }
-
-    private fun forceDensity(display: Int, dpi: Int?) {
-        val applied = runCatching {
-            val wmg = Class.forName("android.view.WindowManagerGlobal")
-            val wm = wmg.getMethod("getWindowManagerService").invoke(null) ?: return@runCatching false
-            val userId = android.os.Process.myUserHandle().hashCode()
-            if (dpi != null) {
-                wm.javaClass.getMethod(
-                    "setForcedDisplayDensityForUser",
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                ).invoke(wm, display, dpi, userId)
-            } else {
-                wm.javaClass.getMethod(
-                    "clearForcedDisplayDensityForUser",
-                    Int::class.javaPrimitiveType,
-                    Int::class.javaPrimitiveType,
-                ).invoke(wm, display, userId)
-            }
-            true
-        }.getOrDefault(false)
-        if (!applied) {
-            runCatching {
-                Runtime.getRuntime()
-                    .exec(arrayOf("wm", "density", dpi?.toString() ?: "reset", "-d", display.toString()))
-                    .waitFor()
-            }
-        }
     }
 
     private fun hideIme(display: Int) {

@@ -29,8 +29,23 @@ class NectarlinkServiceContractTest {
         assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.android.shell"))
         assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.google.android.packageinstaller"))
         assertFalse(NectarlinkServiceContract.isAllowedUninstallPackage("com.beemdevelopment.aegis"))
-        assertFalse(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall com.android.settings", allowed))
-        assertTrue(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall com.example.app", allowed))
+        assertTrue(NectarlinkServiceContract.isAllowedUninstallPackage("com.example.app"))
+    }
+
+    @Test
+    fun plain_pm_uninstall_is_not_a_shell_command() {
+        // Without a user it removes the app for every user, its clone and work copy too.
+        assertFalse(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall com.example.app", allowed))
+        assertFalse(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall app.nectarlink", allowed))
+    }
+
+    @Test
+    fun authenticators_get_no_app_management_at_all() {
+        val c = NectarlinkServiceContract
+        for (pkg in c.AUTHENTICATOR_PACKAGES) {
+            assertTrue(c.isProtectedApp(pkg))
+            for (action in c.APP_ACTIONS) assertNull("$action $pkg", c.appManageCommand(action, pkg))
+        }
     }
 
     @Test
@@ -74,7 +89,6 @@ class NectarlinkServiceContractTest {
     fun shell_command_allowlist_matches_helper_limits() {
         assertTrue(NectarlinkServiceContract.isAllowedShellCommand("cmd statusbar expand-notifications", allowed))
         assertTrue(NectarlinkServiceContract.isAllowedShellCommand("settings put system screen_brightness 200", allowed))
-        assertTrue(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall com.example.app", allowed))
         assertTrue(
             NectarlinkServiceContract.isAllowedShellCommand(
                 "am start -n app.nectarlink/${NectarlinkServiceContract.ALLOWED_BACKGROUND_ACTIVITY}",
@@ -82,7 +96,6 @@ class NectarlinkServiceContractTest {
             ),
         )
         assertFalse(NectarlinkServiceContract.isAllowedShellCommand("settings put system screen_brightness 256", allowed))
-        assertFalse(NectarlinkServiceContract.isAllowedShellCommand("pm uninstall app.nectarlink", allowed))
         assertFalse(NectarlinkServiceContract.isAllowedShellCommand("am start -n com.android.settings/.Settings", allowed))
         assertFalse(NectarlinkServiceContract.isAllowedShellCommand("id", allowed))
     }
