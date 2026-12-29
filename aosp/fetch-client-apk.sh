@@ -330,6 +330,7 @@ android_app_import {
     name: "Nectarlink",
     apk: "Nectarlink.apk",
     presigned: true,
+    preprocessed: true,
     product_specific: true,
     dex_preopt: {
         enabled: false,
@@ -346,9 +347,11 @@ if [ "$WITH_SERVICE" = "true" ]; then
 
 android_app_import {
     name: "NectarlinkServicesPrebuilt",
-    stem: "NectarlinkServices",
     apk: "NectarlinkServices.apk",
     presigned: true,
+    preprocessed: true,
+    // The released APK has compressed dex, and repacking it would break its signature.
+    skip_preprocessed_apk_checks: true,
     privileged: true,
     system_ext_specific: true,
     overrides: ["NectarlinkServices"],
